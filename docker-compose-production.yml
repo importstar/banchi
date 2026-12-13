@@ -36,7 +36,7 @@ services:
     #             max-file: "3"
 
     api:
-        # build: ./
+        build: ./
         image: banchi/banchi-image:latest
         container_name: banchi-api
         volumes:
@@ -89,7 +89,7 @@ services:
     #             max-file: "3"
 
     web:
-        # build: .
+        build: .
         image: banchi/banchi-image:latest
         container_name: banchi-web
         volumes:

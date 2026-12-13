@@ -1,16 +1,22 @@
-FROM debian:sid
-RUN echo 'deb http://mirrors.psu.ac.th/debian/ sid main contrib non-free' > /etc/apt/sources.list
-# RUN echo 'deb http://mirror.kku.ac.th/debian/ sid main contrib non-free' >> /etc/apt/sources.list
+# Pin Python to the version pyproject.toml allows (>=3.13,<3.14). debian:sid
+# moved its python3 to 3.14, which made `poetry install` fail.
+FROM python:3.13-slim-trixie
 
-RUN apt update --fix-missing && apt dist-upgrade -y
-RUN apt install -y python3 python3-dev python3-pip python3-venv build-essential locales npm
+# Use the PSU Debian mirror for the main archive (security updates stay upstream).
+RUN sed -i 's|^URIs: http://deb.debian.org/debian$|URIs: http://mirrors.psu.ac.th/debian|' \
+	/etc/apt/sources.list.d/debian.sources
+
+RUN apt-get update \
+	&& apt-get upgrade -y \
+	&& apt-get install -y --no-install-recommends build-essential locales npm \
+	&& rm -rf /var/lib/apt/lists/*
 
 RUN sed -i '/th_TH.UTF-8/s/^# //g' /etc/locale.gen && locale-gen
-ENV LANG th_TH.UTF-8
-ENV LANGUAGE th_TH:en
+ENV LANG=th_TH.UTF-8
+ENV LANGUAGE=th_TH:en
 # ENV LC_ALL th_TH.UTF-8
 
-RUN python3 -m venv /venv
+RUN python3.13 -m venv /venv
 ENV PYTHON=/venv/bin/python3
 RUN $PYTHON -m pip install wheel poetry gunicorn
 

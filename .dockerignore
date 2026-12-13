@@ -1,0 +1,17 @@
+# Version control and local tooling
+.git
+.gitignore
+graphify-out
+**/__pycache__
+**/*.pyc
+
+# Local environments: dependencies are installed inside the image
+.venv
+**/node_modules
+
+# Secrets are mounted at runtime (see docker-compose-production.yml), never baked in
+.env
+*.env
+
+# Local data (sample bank statements, sessions) must not ship in the image
+data
