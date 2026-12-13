@@ -11,3 +11,4 @@ node_modules
 babel.sh
 geojsons
 data
+graphify-out
