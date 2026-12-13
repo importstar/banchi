@@ -717,9 +717,44 @@ def summary(account_book_id):
         set([summary.year for summary in account_book_summaries.account_book_summaries])
     )
     years.sort(reverse=True)
+
+    # Series for the summary charts: one point per year, and twelve per month
+    # of each year (months without a summary stay at 0).
+    yearly = {
+        year: dict(income=0.0, expense=0.0, balance=0.0) for year in sorted(years)
+    }
+    monthly = {
+        year: dict(income=[0.0] * 12, expense=[0.0] * 12, balance=[0.0] * 12)
+        for year in years
+    }
+    for item in account_book_summaries.account_book_summaries:
+        values = dict(
+            income=float(item.increase),
+            expense=float(item.decrease),
+            balance=float(item.balance),
+        )
+        for key, value in values.items():
+            yearly[item.year][key] += value
+            monthly[item.year][key][item.month - 1] += value
+
+    chart_data = dict(
+        view_url=url_for("account_books.view", account_book_id=account_book.id),
+        yearly=dict(
+            years=list(yearly),
+            income=[round(v["income"], 2) for v in yearly.values()],
+            expense=[round(v["expense"], 2) for v in yearly.values()],
+            balance=[round(v["balance"], 2) for v in yearly.values()],
+        ),
+        monthly={
+            str(year): {key: [round(v, 2) for v in series] for key, series in data.items()}
+            for year, data in monthly.items()
+        },
+    )
+
     return render_template(
         "/account_books/summary.html",
         account_book_summaries=account_book_summaries.account_book_summaries,
         account_book=account_book,
         years=years,
+        chart_data=chart_data,
     )

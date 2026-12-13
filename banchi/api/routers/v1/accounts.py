@@ -11,7 +11,7 @@ from beanie import PydanticObjectId
 from beanie.operators import Inc, Set
 
 from banchi.api import models
-from banchi.api.core import deps
+from banchi.api.core import deps, overviews
 from banchi.api import schemas
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -92,6 +92,16 @@ async def get(
 ) -> schemas.accounts.Account:
     db_account = await deps.get_account(account_id, current_user)
     return db_account
+
+
+@router.get("/{account_id}/overview")
+async def get_overview(
+    account_id: PydanticObjectId,
+    current_user: typing.Annotated[models.users.User, Depends(deps.get_current_user)],
+    year: int | None = None,
+) -> schemas.overviews.AccountOverview:
+    db_account = await deps.get_account(account_id, current_user)
+    return await overviews.get_account_overview(db_account, year)
 
 
 @router.put("/{account_id}")

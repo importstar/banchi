@@ -1,9 +1,22 @@
 {% extends '/base/default-dashboard.html' %}
 
+{% macro money(value) -%}
+{{ "{:,.2f}".format(value|float) }}
+{%- endmacro %}
+
+{% macro chart_card(title, id, height='h-80', extra_class='') -%}
+<div class="card bg-base-100 shadow {{ extra_class }}">
+  <div class="card-body p-4">
+    <h3 class="card-title text-base">{{ title }}</h3>
+    <div id="{{ id }}" class="w-full {{ height }}"></div>
+  </div>
+</div>
+{%- endmacro %}
+
 {% block content %}
 <div class="card bg-base-100 shadow">
   <div class="card-body py-4 px-5">
-    <div class="flex items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4">
       <a href="{{ url_for('users.index') }}">
         {% if current_user.get_picture() %}
         <div class="avatar">
@@ -16,7 +29,7 @@
         {% endif %}
       </a>
 
-      <div>
+      <div class="grow">
         <a class="text-2xl font-bold hover:text-primary" href="{{ url_for('users.index') }}">
           {{ current_user.first_name }} {{ current_user.last_name }}
         </a>
@@ -24,7 +37,157 @@
           {{ current_user.email }}
         </div>
       </div>
+
+      {% if overview %}
+      <form method="get" class="flex flex-wrap items-end gap-2">
+        <label class="form-control">
+          <span class="label-text text-xs">Account</span>
+          <select name="account_id" class="select select-bordered select-sm" onchange="this.form.submit()">
+            {% for item in accounts %}
+            <option value="{{ item.id }}" {% if item.id == account.id %}selected{% endif %}>{{ item.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="form-control">
+          <span class="label-text text-xs">Year</span>
+          <select name="year" class="select select-bordered select-sm" onchange="this.form.submit()">
+            {% for y in overview.years|reverse %}
+            <option value="{{ y }}" {% if y == overview.year %}selected{% endif %}>{{ y }}</option>
+            {% else %}
+            <option value="{{ overview.year }}" selected>{{ overview.year }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <noscript><button class="btn btn-primary btn-sm" type="submit">Show</button></noscript>
+      </form>
+      {% endif %}
     </div>
   </div>
 </div>
+
+{% if not overview %}
+<div class="card bg-base-100 shadow mt-4">
+  <div class="card-body">
+    <p>You don't have any accounts yet.</p>
+    <div><a class="btn btn-primary" href="{{ url_for('accounts.index') }}">Go to Accounts</a></div>
+  </div>
+</div>
+{% else %}
+{% set currency = overview.currency.value %}
+
+<div class="flex items-baseline justify-between mt-6 mb-3">
+  <h2 class="text-2xl font-bold">{{ overview.account_name }} &middot; {{ overview.year }}</h2>
+  <a class="link link-primary text-sm" href="{{ url_for('account_books.index', account_id=account.id) }}">
+    Account books <i class="fa-solid fa-arrow-right"></i>
+  </a>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4 gap-1">
+      <div class="text-sm text-base-content/70">Net worth</div>
+      <div class="text-xl font-bold tabular-nums">{{ money(overview.totals.net_worth) }}</div>
+      <div class="text-xs text-base-content/60">{{ currency }}, end of {{ overview.year }}</div>
+    </div>
+  </div>
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4 gap-1">
+      <div class="text-sm text-base-content/70">Assets</div>
+      <div class="text-xl font-bold tabular-nums">{{ money(overview.totals.assets) }}</div>
+      <div class="text-xs text-base-content/60">{{ currency }}</div>
+    </div>
+  </div>
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4 gap-1">
+      <div class="text-sm text-base-content/70">Liabilities</div>
+      <div class="text-xl font-bold tabular-nums">{{ money(overview.totals.liabilities) }}</div>
+      <div class="text-xs text-base-content/60">{{ currency }}</div>
+    </div>
+  </div>
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4 gap-1">
+      <div class="text-sm text-base-content/70">Income</div>
+      <div class="text-xl font-bold tabular-nums">{{ money(overview.period.income) }}</div>
+      <div class="text-xs text-base-content/60">{{ currency }}, {{ overview.year }}</div>
+    </div>
+  </div>
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4 gap-1">
+      <div class="text-sm text-base-content/70">Expense</div>
+      <div class="text-xl font-bold tabular-nums">{{ money(overview.period.expense) }}</div>
+      <div class="text-xs text-base-content/60">{{ currency }}, {{ overview.year }}</div>
+    </div>
+  </div>
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4 gap-1">
+      <div class="text-sm text-base-content/70">Net savings</div>
+      <div class="text-xl font-bold tabular-nums {% if overview.period.net < 0 %}text-error{% endif %}">
+        {{ money(overview.period.net) }}
+      </div>
+      <div class="text-xs text-base-content/60">
+        {% if overview.period.savings_rate is number %}
+        {{ "{:.1f}".format(overview.period.savings_rate * 100) }}% of income
+        {% else %}
+        no income
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+  {{ chart_card('Income vs expense by month', 'dashboard-chart-monthly', 'h-80', 'lg:col-span-2') }}
+  {{ chart_card('Net worth by month-end', 'dashboard-chart-net-worth', 'h-72') }}
+  {{ chart_card('Balance sheet by account type', 'dashboard-chart-balance-sheet', 'h-40') }}
+  {{ chart_card('Top expense categories', 'dashboard-chart-expense-categories', 'h-40') }}
+  {{ chart_card('Top income categories', 'dashboard-chart-income-categories', 'h-40') }}
+  {{ chart_card('Income vs expense by year', 'dashboard-chart-yearly', 'h-80', 'lg:col-span-2') }}
+</div>
+
+<div class="card bg-base-100 shadow overflow-x-auto mt-4">
+  <div class="card-body p-4">
+    <h3 class="card-title text-base">Monthly figures &middot; {{ overview.year }}</h3>
+    <table class="table table-zebra table-sm">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th class="text-right">Income</th>
+          <th class="text-right">Expense</th>
+          <th class="text-right">Net</th>
+          <th class="text-right">Net worth</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in overview.months %}
+        <tr>
+          <td>{{ ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m.month - 1] }}</td>
+          <td class="text-right tabular-nums">{{ money(m.income) }}</td>
+          <td class="text-right tabular-nums">{{ money(m.expense) }}</td>
+          <td class="text-right tabular-nums {% if m.net < 0 %}text-error{% endif %}">{{ money(m.net) }}</td>
+          <td class="text-right tabular-nums">{{ money(m.net_worth) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>Total</th>
+          <th class="text-right tabular-nums">{{ money(overview.period.income) }}</th>
+          <th class="text-right tabular-nums">{{ money(overview.period.expense) }}</th>
+          <th class="text-right tabular-nums">{{ money(overview.period.net) }}</th>
+          <th></th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block additional_js %}
+{% if overview %}
+<script id="dashboard-chart-data" type="application/json">{{ overview.to_dict() | tojson }}</script>
+<script src="{{ url_for('static', filename='node_modules/echarts/dist/echarts.min.js') | add_date_url }}"></script>
+<script src="{{ url_for('static', filename='js/chart-theme.js') | add_date_url }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard-charts.js') | add_date_url }}"></script>
+{% endif %}
 {% endblock %}

@@ -77,10 +77,26 @@ Account Book: {{ account_book.name }}
   </div>
 </div>
 
+{% if years %}
+<div class="pt-4">
+  <h2 class="text-2xl font-bold mb-4">Yearly Overview</h2>
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4">
+      <div id="summary-chart-yearly" class="w-full h-80"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="pt-4">
   {% for year in years %}
   {% set ns = namespace(increase=0, decrease=0, balance=0) %}
-  <h3 class="text-xl font-bold mb-2">Year: {{ year }}</h3>
+  <h3 id="year-{{ year }}" class="text-xl font-bold mb-2 scroll-mt-4">Year: {{ year }}</h3>
+  <div class="card bg-base-100 shadow mb-4">
+    <div class="card-body p-4">
+      <div data-summary-chart-year="{{ year }}" class="w-full h-72"></div>
+    </div>
+  </div>
   <div class="card bg-base-100 shadow overflow-x-auto mb-4">
     <table class="table table-zebra">
       <thead>
@@ -146,4 +162,11 @@ Account Book: {{ account_book.name }}
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
 
+{% endblock %}
+
+{% block additional_js %}
+<script id="summary-chart-data" type="application/json">{{ chart_data | tojson }}</script>
+<script src="{{ url_for('static', filename='node_modules/echarts/dist/echarts.min.js') | add_date_url }}"></script>
+<script src="{{ url_for('static', filename='js/chart-theme.js') | add_date_url }}"></script>
+<script src="{{ url_for('static', filename='js/summary-charts.js') | add_date_url }}"></script>
 {% endblock %}
